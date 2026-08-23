@@ -1,8 +1,8 @@
 /*
  * File: leg_position.h
  *
- * MATLAB Coder version            : 5.6
- * C/C++ source code generated on  : 07-Aug-2025 13:06:59
+ * MATLAB Coder version            : 24.2
+ * C/C++ source code generated on  : 2026-08-22 15:42:43
  */
 
 #ifndef LEG_POSITION_H

@@ -47,12 +47,12 @@ void ChassisL_Task(void)
  */
 static void chassisL_feedback_update(chassis_move_t *chassis, vmc_leg_t *vmc)
 {
-  // 右腿关节电机：Motor_Joint[2] → phi1, Motor_Joint[3] → phi4
-  // 编码器零位到运动学零位需要加上 PI/2 偏移
-  vmc->phi1    = PI / 2.0f + chassis->Motor_Joint[2].Rx_Data.Now_Angle;
-  vmc->phi4    = PI / 2.0f + chassis->Motor_Joint[3].Rx_Data.Now_Angle;
-  vmc->d_phi1  = chassis->Motor_Joint[2].Rx_Data.Now_Omega;
-  vmc->d_phi4  = chassis->Motor_Joint[3].Rx_Data.Now_Omega;
+  // 左腿关节电机
+  // 编码器零位到运动学零位需要加上偏移
+  vmc->phi1    = -chassis->Motor_Joint[3].Rx_Data.Now_Angle + PI/2.0f;
+  vmc->phi4    = -(chassis->Motor_Joint[2].Rx_Data.Now_Angle + PI*8.0f - PI/2.0f);
+  vmc->d_phi1  = -chassis->Motor_Joint[3].Rx_Data.Now_Omega;
+  vmc->d_phi4  = chassis->Motor_Joint[2].Rx_Data.Now_Omega;
 
 }
 
@@ -85,7 +85,8 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
     }
   }
 
-  // LQR计算输出
+  /*******************LQR计算输出*****************/
+  //轮电机力矩
   chassis->T_L = (LQR_K_L[0][0]*(vmc->theta)
               +LQR_K_L[0][1]*(vmc->d_theta)
               +LQR_K_L[0][2]*(chassis->Ref_X - chassis->Target_X)
@@ -93,6 +94,7 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[0][4]*(chassis->pitch)
               +LQR_K_L[0][5]*(chassis->d_pitch));
 
+  //髋关节两个电机力矩
   chassis->Tp_L = (LQR_K_L[1][0]*(vmc->theta)
               +LQR_K_L[1][1]*(vmc->d_theta)
               +LQR_K_L[1][2]*(chassis->Ref_X - chassis->Target_X)
@@ -100,4 +102,18 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[1][4]*(chassis->pitch)
               +LQR_K_L[1][5]*(chassis->d_pitch));
 
+  // 输出滤波
+  Filter_Fourier_Set_Now(&chassis->Filter_Fourier_TL, chassis->T_L);
+  Filter_Fourier_TIM_Calculate_PeriodElapsedCallback(&chassis->Filter_Fourier_TL);
+  chassis->T_L = chassis->Filter_Fourier_TL.Out - chassis->PID_yaw.Out;
+
+  if (left_vmc_leg.theta<PI/2 && left_vmc_leg.theta> -PI/2)
+  {
+    vmc->Tp = chassis->Tp_L - chassis->PID_tp.Out;
+  }
+  else
+  {
+    vmc->Tp = 0;
+  }
+  VMC_Calc_2(vmc);
 }

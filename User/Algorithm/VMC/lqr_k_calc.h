@@ -1,8 +1,8 @@
 /*
  * File: lqr_k_calc.h
  *
- * MATLAB Coder version            : 5.6
- * C/C++ source code generated on  : 07-Aug-2025 14:24:13
+ * MATLAB Coder version            : 24.2
+ * C/C++ source code generated on  : 2026-08-23 15:59:10
  */
 
 #ifndef LQR_K_CALC_H

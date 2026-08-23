@@ -1,8 +1,8 @@
 /*
  * File: leg_convert.h
  *
- * MATLAB Coder version            : 5.6
- * C/C++ source code generated on  : 07-Aug-2025 14:20:57
+ * MATLAB Coder version            : 24.2
+ * C/C++ source code generated on  : 2026-08-22 15:41:28
  */
 
 #ifndef LEG_CONVERT_H

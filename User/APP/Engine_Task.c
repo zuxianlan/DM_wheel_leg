@@ -2,7 +2,7 @@
 ******************************************************************************
   * @file           : ChassisR_Task.c
   * @author         : zhuhechen
-  * @brief          : ¸ù¾Ýgagami¸Ä±à
+  * @brief          : åŸºäºŽ gagami ä»£ç ä¿®æ”¹çš„åº•ç›˜ä¸»æŽ§ä»»åŠ¡
   * @attention      : None
   * @date           : 2026/7/26
   ******************************************************************************
@@ -14,6 +14,9 @@
 #include "VMC&LQR_Calc.h"
 #include "ChassisL_Task.h"
 #include "ChassisR_Task.h"
+#include "motor_dm.h"
+#include "user_lib.h"
+#include "Vofa.h"
 /* Define --------------------------------------------------------------------*/
 
 /* Enum ----------------------------------------------------------------------*/
@@ -21,12 +24,15 @@
 /* Variable && Struct --------------------------------------------------------*/
 chassis_move_t chassis_move;
 chassis_mode_e chassis_mode;
+static volatile uint8_t chassis_motor_send_ready;
+static volatile uint8_t chassis_motor_send_index = 0;
+float leg_control_channel;
 /* Function Declaration ------------------------------------------------------*/
 static void chassis_move_init(chassis_move_t *chassis_move_init);
 static void chassis_feedback_update(chassis_move_t *chassis);
 static void chassis_mode_set(chassis_move_t *chassis);
-static void chassis_set_contorl(chassis_move_t *chassis);
-static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcl, vmc_leg_t *vmcr);
+static void chassis_set_control(chassis_move_t *chassis);
+static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_leg_t *vmcl);
 static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_leg_t *vmcl);
 /* Function ------------------------------------------------------------------*/
 void Engine_Task(void const * argument)
@@ -37,111 +43,120 @@ void Engine_Task(void const * argument)
     {
         chassis_mode_set(&chassis_move);
         chassis_feedback_update(&chassis_move);
-        chassis_set_contorl(&chassis_move);
-        chassis_control_loop(&chassis_move, &left_vmc_leg, &right_vmc_leg);
-        chassis_output_to_motor(&chassis_move, &left_vmc_leg, &right_vmc_leg);
-        vTaskDelay(1);
+        chassis_set_control(&chassis_move);
+        chassis_output_to_motor(&chassis_move, &right_vmc_leg, &left_vmc_leg);
+        vTaskDelay(2);
     }
 }
 
 /**
- * @brief µ×ÅÌ³õÊ¼»¯
+ * @brief åº•ç›˜åˆå§‹åŒ–
  * @param
  * @param
  */
 static void chassis_move_init(chassis_move_t *chassis_move_init)
 {
-    //Ò£¿ØÆ÷Êý¾ÝÖ¸Õë»ñÈ¡
+    // èŽ·å–é¥æŽ§å™¨æ•°æ®æŒ‡é’ˆ
     chassis_move_init->chassis_RC = get_remote_control_point();
 
-    //ÍÓÂÝÒÇÖ¸Õë
+    // èŽ·å–å§¿æ€æ•°æ®æŒ‡é’ˆ
     chassis_move_init->chassis_INS_point = get_INS_point();
 
-    slope_init(&chassis_move_init->Slope_Velocity_Speed,5.0f / 5000.0f, 5.0f / 5000.0f,Slope_First_REAL);
+    slope_init(&chassis_move_init->Slope_Velocity_Speed,5.0f / 5000.0f, 5.0f / 5000.0f, Slope_First_REAL);
 
     chassis_move_init->PID_yaw.Target = 0.0f;
     chassis_move_init->Target_X = 0.0f;
+    chassis_move_init->Target_Leg_l = 0.15f;   // é»˜è®¤è…¿é•¿ 0.15m
+    chassis_move_init->Target_Leg_r = 0.15f;
 
-    /* Ç°
-     * 0 2
-     * 1 3
-     * ×óÓÒÂÖÍÈµç»ú³õÊ¼»¯
+    /* ç”µæœºå¸ƒå±€ï¼š
+     * 3 0
+     * 2 1
+     * å…³èŠ‚ç”µæœºåˆå§‹åŒ–ï¼šå³ä¾§ä½¿ç”¨ FDCAN1ï¼Œå·¦ä¾§ä½¿ç”¨ FDCAN2
      */
-    Motor_Open_Source_4010_Init(&chassis_move_init->Motor_Joint[0], &hfdcan1, Motor_ID_0x103, Motor_DJI_Control_Method_TORQUE, -5.78f, Motor_CalcRevVolt4010, 20.0f, 7.0f, -1);
-    Motor_Open_Source_4010_Init(&chassis_move_init->Motor_Joint[1], &hfdcan1, Motor_ID_0x102, Motor_DJI_Control_Method_TORQUE, 6.75f,  Motor_CalcRevVolt4010, 20.0f, 7.0f, 1);
-    Motor_Open_Source_4010_Init(&chassis_move_init->Motor_Wheel[0], &hfdcan1, Motor_ID_0x101, Motor_DJI_Control_Method_TORQUE, 0.0f,  Motor_CalcRevVolt2804, 50.0f, 7.0f, -1);
-    Motor_Open_Source_4010_Init(&chassis_move_init->Motor_Joint[2], &hfdcan2, Motor_ID_0x101, Motor_DJI_Control_Method_TORQUE, -5.41f, Motor_CalcRevVolt4010, 20.0f, 7, 1);
-    Motor_Open_Source_4010_Init(&chassis_move_init->Motor_Joint[3], &hfdcan2, Motor_ID_0x102, Motor_DJI_Control_Method_TORQUE, 5.98f, Motor_CalcRevVolt4010, 20.0f, 7, -1);
-    Motor_Open_Source_4010_Init(&chassis_move_init->Motor_Wheel[1], &hfdcan2, Motor_ID_0x103, Motor_DJI_Control_Method_TORQUE, 0.0f,  Motor_CalcRevVolt2804, 50.0f, 7.0f, -1);
+    Motor_DM_Normal_Init(&chassis_move_init->Motor_Joint[0], &hfdcan1, 0x03, 0x06, Motor_DM_Control_Method_NORMAL_MIT,12.5f, 30.0f, 10.0f, 3.0f);
+    Motor_DM_Normal_Init(&chassis_move_init->Motor_Joint[1], &hfdcan1, 0x04, 0x08, Motor_DM_Control_Method_NORMAL_MIT,12.5f, 30.0f, 10.0f, 3.0f);
+    Motor_DM_Normal_Init(&chassis_move_init->Motor_Joint[2], &hfdcan2, 0x03, 0x06, Motor_DM_Control_Method_NORMAL_MIT,12.5f, 30.0f, 10.0f, 3.0f);
+    Motor_DM_Normal_Init(&chassis_move_init->Motor_Joint[3], &hfdcan2, 0x04, 0x08, Motor_DM_Control_Method_NORMAL_MIT,12.5f, 30.0f, 10.0f, 3.0f);
+    // è½®æ¯‚ç”µæœºåˆå§‹åŒ–
+    Motor_DM_Normal_Init(&chassis_move_init->Motor_Wheel[0], &hfdcan1, 0x00, 0x01, Motor_DM_Control_Method_NORMAL_MIT,12.5f, 45.0f, 10.0f, 3.0f);
+    Motor_DM_Normal_Init(&chassis_move_init->Motor_Wheel[1], &hfdcan2, 0x00, 0x01, Motor_DM_Control_Method_NORMAL_MIT,12.5f, 45.0f, 10.0f, 3.0f);
 
-    //»úÌåpid³õÊ¼»¯
-    PID_Init(&chassis_move_init->PID_legL, 300.0f, 50.0f, 3000.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_ENABLE);
-    PID_Init(&chassis_move_init->PID_legR, 300.0f, 50.0f, 3000.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_ENABLE);
-    //PID_Init(&chassis_move_init->PID_tp, 1.5f, 0.0f, 0.1f, 0.0f, 0.0f, 2.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_ENABLE);
-    PID_Init(&chassis_move_init->PID_roll, 100.0f, 0.0f, 10.0f, 0.0f, 0.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_ENABLE);
-    PID_Init(&chassis_move_init->PID_yaw, 5.0f, 0.0f, 0.2f, 0.0f, 0.0f, 1.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_ENABLE);
+    //ä½Žé€šæ»¤æ³¢
+    Filter_Fourier_Init(&chassis_move_init->Filter_Fourier_TL, 0.0f, 0.0f, Filter_Fourier_Type_LOWPASS, 1.0f, 0.0f, 1000.0f);
+    Filter_Fourier_Init(&chassis_move_init->Filter_Fourier_TR, 0.0f, 0.0f, Filter_Fourier_Type_LOWPASS, 1.0f, 0.0f, 1000.0f);
 
+    // åº•ç›˜ PID åˆå§‹åŒ–
+    PID_Init(&chassis_move_init->PID_legR, 30.0f, 0.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legL, 30.0f, 0.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_tp, 10.0f, 0.0f, 1.0f, 0.0f, 0.0f, 2.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_roll, 10.0f, 0.0f, 10.0f, 0.0f, 0.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_yaw, 2.5f, 0.0f, 0.3f, 0.0f, 0.0f, 1.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+
+    // ä½¿èƒ½ç”µæœº
+    Motor_DM_Normal_CAN_Send_Enable(&chassis_move_init->Motor_Joint[0]);
+    Motor_DM_Normal_CAN_Send_Enable(&chassis_move_init->Motor_Joint[1]);
+    Motor_DM_Normal_CAN_Send_Enable(&chassis_move_init->Motor_Joint[2]);
+    Motor_DM_Normal_CAN_Send_Enable(&chassis_move_init->Motor_Joint[3]);
+    Motor_DM_Normal_CAN_Send_Enable(&chassis_move_init->Motor_Wheel[0]);
+    Motor_DM_Normal_CAN_Send_Enable(&chassis_move_init->Motor_Wheel[1]);
 }
 
 /**
- * @brief »úÌå×´Ì¬Êý¾Ý¸üÐÂ
- * @param chassis  È«¾Öµ×ÅÌÊý¾ÝÖ¸Õë
+ * @brief æ›´æ–°åº•ç›˜åé¦ˆæ•°æ®
+ * @param chassis åº•ç›˜å…¨å±€æ•°æ®æŒ‡é’ˆ
  */
 static void chassis_feedback_update(chassis_move_t *chassis)
 {
-    chassis->pitch = chassis->chassis_INS_point->Pitch;
-    chassis->d_pitch = chassis->chassis_INS_point->Gyro[0];
+    chassis->pitch = -chassis->chassis_INS_point->Pitch;
+    chassis->d_pitch = -chassis->chassis_INS_point->Gyro[0];
 
     chassis->total_yaw = chassis->chassis_INS_point->YawTotalAngle;
     chassis->roll = chassis->chassis_INS_point->Roll;
-    //chassis->theta_err =vmc->theta - right_leg.theta;
+    chassis->theta_err =left_vmc_leg.theta - right_vmc_leg.theta;
 
-    chassis_move.Velocity = (chassis_move.Motor_Wheel[0].Rx_Data.Now_Omega) * (0.0203f);
+    chassis_move.Velocity = (chassis_move.Motor_Wheel[0].Rx_Data.Now_Omega) * (0.0603f);
     chassis_move.Ref_X += chassis_move.Velocity * (CHASSIS_DT);
 }
 
 /**
- * @brief µ×ÅÌÄ£Ê½Ñ¡Ôñ
+ * @brief é€‰æ‹©åº•ç›˜æ¨¡å¼
  *
- * @param chassis  È«¾Öµ×ÅÌÊý¾ÝÖ¸Õë
+ * @param chassis åº•ç›˜å…¨å±€æ•°æ®æŒ‡é’ˆ
  * @return
  */
 static void chassis_mode_set(chassis_move_t *chassis)
 {
     if (chassis == NULL) {return;}
-    if (switch_is_down(chassis->chassis_RC->RC.sw[1]))
-    {
-        chassis_mode = CHASSIS_ZERO_FORCE;
-    }
-    else
-    {
-        //FSM_TIM_Calculate_PeriodElapsedCallback_Chassis(&chassis_move.FSM);
-        if (switch_is_mid(chassis->chassis_RC->RC.sw[3])&&
+    if (switch_is_mid(chassis->chassis_RC->RC.sw[3])&&
             switch_is_down(chassis->chassis_RC->RC.sw[1])&&
             switch_is_up(chassis->chassis_RC->RC.sw[2])&&
             switch_is_up(chassis->chassis_RC->RC.sw[4]))
-        {
-            chassis_mode = CHASSIS_INFANTRY_FOLLOW_GIMBAL_YAW;
-        }
-
+    {
+        chassis_mode = CHASSIS_INFANTRY_FOLLOW_GIMBAL_YAW;
     }
+    else
+    {
+        chassis_mode = CHASSIS_ZERO_FORCE;
+    }
+
 }
 
 /**
- * @brief µ×ÅÌÄ¿±êÖµÉè¶¨
+ * @brief è®¾ç½®åº•ç›˜ç›®æ ‡å€¼
  * @param
  * @return
  */
-static void chassis_set_contorl(chassis_move_t *chassis)
+static void chassis_set_control(chassis_move_t *chassis)
 {
   if (chassis == NULL)  {return;}
   if (chassis_mode == CHASSIS_ZERO_FORCE)
   {
-    // Éè¶¨Ä¿±êÎ»ÒÆ
+    // è®¾ç½®ç›®æ ‡ä½ç½®
     chassis->Target_X = chassis->Ref_X;
     PID_Clear_Out(&chassis->PID_yaw);
     PID_Clear_Out(&chassis->PID_roll);
-    //PID_Clear_Out(&chassis->PID_tp);
+    PID_Clear_Out(&chassis->PID_tp);
     PID_Clear_Out(&chassis->PID_legL);
     PID_Clear_Out(&chassis->PID_legR);
 
@@ -149,105 +164,162 @@ static void chassis_set_contorl(chassis_move_t *chassis)
   else if (chassis_mode == CHASSIS_INFANTRY_FOLLOW_GIMBAL_YAW)
   {
       float vx_channel = 0, vy_channel = 0, vz_channel = 0;
-      vx_channel = chassis->chassis_RC->RC.ch[2];
-      vy_channel = chassis->chassis_RC->RC.ch[1];
-      vz_channel = chassis->chassis_RC->RC.ch[3];
-      //ËÀÇøÏÞÖÆ£¬ÒòÎªÒ£¿ØÆ÷¿ÉÄÜ´æÔÚ²îÒì Ò¡¸ËÔÚÖÐ¼ä£¬ÆäÖµ²»Îª0
+      vx_channel = chassis->chassis_RC->RC.ch[3];
+      vy_channel = chassis->chassis_RC->RC.ch[4];
+      vz_channel = chassis->chassis_RC->RC.ch[2];
+      // é¥æŽ§å™¨æ‘‡æ†å¯èƒ½å­˜åœ¨åå·®ï¼Œæ­»åŒºèŒƒå›´å†…çš„è¾“å…¥ç½®é›¶
       vx_channel = Float_Math_Abs(vx_channel) > DR16_Rocker_Dead_Zone ? vx_channel : 0.0f;
       vy_channel = Float_Math_Abs(vy_channel) > DR16_Rocker_Dead_Zone ? vy_channel : 0.0f;
       vz_channel = Float_Math_Abs(vz_channel) > DR16_Rocker_Dead_Zone ? vz_channel : 0.0f;
 
-      // Éè¶¨ËÙ¶È
+      // è®¾ç½®é€Ÿåº¦
       chassis_move.Target_Velocity = vx_channel * MAX_Velocity;
-      // Éè¶¨×ª½Ç
-      chassis_move.Target_Yaw = vy_channel*RC_to_Chassis_Yaw_Gain;
-      // Éè¶¨ºá¹ö½Ç
+      // è®¾ç½®åèˆªç›®æ ‡
+      chassis_move.Target_Yaw = vy_channel;
+      // è®¾ç½®æ¨ªæ»šç›®æ ‡
       chassis_move.Target_Roll = 0.0f;
-      // Éè¶¨theta_err
-      //chassis_move.Target_Theta = 0.0f;
-      // Éè¶¨×óÍÈ³¤
-      chassis_move.Target_Leg_l = vz_channel * RC_to_Chassis_Leg_Gain;
-      //Éè¶¨ÓÒÍÈ³¤
-      chassis_move.Target_Leg_r = vz_channel * RC_to_Chassis_Leg_Gain;
+      // è®¾ç½® theta è¯¯å·®ç›®æ ‡
+      chassis_move.Target_Theta = 0.0f;
 
-      chassis_control_loop(chassis, &left_vmc_leg, &right_vmc_leg);
+      if (Float_Math_Abs(vz_channel) > DR16_Rocker_Dead_Zone)
+      {
+          chassis_move.Target_Leg_l += vz_channel * RC_to_Chassis_Leg_Gain;
+          chassis_move.Target_Leg_r += vz_channel * RC_to_Chassis_Leg_Gain;
+      }
+
+      Math_Constrain(&chassis_move.Target_Leg_l, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
+      Math_Constrain(&chassis_move.Target_Leg_r, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
+
+      //leg_control_channel = float_constrain((vz_channel * RC_to_Chassis_Leg_Gain + 0.15f), 0.1f, 0.2f);
+      // // è®¾ç½®å·¦è…¿é•¿åº¦ç›®æ ‡
+      // chassis_move.Target_Leg_l = vz_channel * RC_to_Chassis_Leg_Gain;
+      // // è®¾ç½®å³è…¿é•¿åº¦ç›®æ ‡
+      // chassis_move.Target_Leg_r = vz_channel * RC_to_Chassis_Leg_Gain;
+
+      chassis_control_loop(chassis, &right_vmc_leg, &left_vmc_leg);
   }
 }
 
 /**
- * @brief µ×ÅÌÄ£Ê½Ñ¡Ôñ pid¼ÆËã
+ * @brief æ ¹æ®åº•ç›˜æ¨¡å¼æ‰§è¡Œ PID æŽ§åˆ¶
  * @param
  * @return
  */
-static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcl, vmc_leg_t *vmcr)
+static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_leg_t *vmcl)
 {
-  // Éè¶¨ËÙ¶È
+  // è®¾ç½®é€Ÿåº¦
   chassis->Slope_Velocity_Speed.Target = chassis->Target_Velocity;
   chassis->Slope_Velocity_Speed.Now_Real = chassis->Velocity;
   slope_calc(&chassis->Slope_Velocity_Speed);
   chassis->Target_Velocity = chassis->Slope_Velocity_Speed.Out;
   Math_Constrain(&chassis->Target_Velocity, -MAX_Velocity, MAX_Velocity);
 
-  // Éè¶¨×ª½Ç
+  // è®¾ç½®åèˆªç›®æ ‡
   chassis->PID_yaw.Target += chassis->Target_Yaw;
   chassis->PID_yaw.Now = chassis->chassis_INS_point->YawTotalAngle;
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_yaw);
 
-  // Éè¶¨ºá¹ö½Ç
+  // è®¾ç½®æ¨ªæ»šç›®æ ‡
   chassis->PID_roll.Target = chassis->Target_Roll;
   Math_Constrain(&chassis->PID_roll.Target, -PI/10.0f, PI/10.0f);
   chassis->PID_roll.Now = chassis->chassis_INS_point->Roll;
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_roll);
 
-  // Éè¶¨theta_err
-  // chassis->PID_tp.Target = variable->Target_Theta;
-  // Math_Constrain(&chassis->PID_tp.Target, -PI/6.0f, PI/6.0f);
-  // chassis->PID_tp.Now = chassis->theta_err;
-  // PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_tp);
+  // è®¾ç½® theta è¯¯å·®ç›®æ ‡
+  chassis->PID_tp.Target = chassis->Target_Theta;
+  Math_Constrain(&chassis->PID_tp.Target, -PI/6.0f, PI/6.0f);
+  chassis->PID_tp.Now = chassis->theta_err;
+  PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_tp);
 
-  // Éè¶¨×óÍÈ³¤
-  chassis->PID_legL.Target = chassis->PID_legL.Target + chassis->Target_Leg_l;
-  Math_Constrain(&chassis->PID_legL.Target, 0.06f, 0.12f);
+  // è®¾ç½®å·¦è…¿é•¿åº¦ç›®æ ‡
+  chassis->PID_legL.Target = chassis->Target_Leg_l;
+  Math_Constrain(&chassis->PID_legL.Target, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
   chassis->PID_legL.Now = vmcl->L0;
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_legL);
 
-  //Éè¶¨ÓÒÍÈ³¤
-  chassis->PID_legR.Target = chassis->PID_legR.Target + chassis->Target_Leg_r;
-  Math_Constrain(&chassis->PID_legR.Target, 0.06f, 0.12f);
+  // è®¾ç½®å³è…¿é•¿åº¦ç›®æ ‡
+  chassis->PID_legR.Target = chassis->Target_Leg_r;
+  Math_Constrain(&chassis->PID_legR.Target, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
   chassis->PID_legR.Now = vmcr->L0;
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_legR);
 
-  // if (chassis->FSM.Now_Status == ABOVE_GROUND)
-  // {
-  //   PID_Clear_Out(&chassis->PID_yaw);
-  //   PID_Clear_Out(&chassis->PID_roll);
-  // }
-
-  vmcr->F0 = -10.5f / arm_cos_f32(vmcr->theta) - chassis->PID_legR.Out - chassis->PID_roll.Out;
-  vmcl->F0 = -10.5f / arm_cos_f32(vmcl->theta) - chassis->PID_legL.Out + chassis->PID_roll.Out;
-  // Éè¶¨Ä¿±êÎ»ÒÆ
+  vmcr->F0 = LEG_MG / arm_cos_f32(vmcr->theta) + chassis->PID_legR.Out - chassis->PID_roll.Out;
+  vmcl->F0 = LEG_MG / arm_cos_f32(vmcl->theta) + chassis->PID_legL.Out + chassis->PID_roll.Out;
+  // æ›´æ–°ç›®æ ‡ä½ç½®
   chassis->Target_X = chassis->Target_X + chassis->Target_Velocity*(CHASSIS_DT);
 }
 
 /**
- * @brief Êä³öµ½µç»ú
+ * @brief è¾“å‡ºåº•ç›˜æŽ§åˆ¶é‡åˆ°ç”µæœº
  * @param
  * @return
  */
 static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_leg_t *vmcl)
 {
-    chassis->Motor_Joint[2].Target_Torque = vmcr->torque_set[0];
-    chassis->Motor_Joint[3].Target_Torque = -vmcr->torque_set[1];
-    chassis->Motor_Wheel[1].Target_Torque = chassis->T_R;
-    Motor_Open_Source_4010_TIM_Calculate_PeriodElapsedCallback(&chassis->Motor_Joint[2]);
-    Motor_Open_Source_4010_TIM_Calculate_PeriodElapsedCallback(&chassis->Motor_Joint[3]);
-    Motor_Open_Source_4010_TIM_Calculate_PeriodElapsedCallback(&chassis->Motor_Wheel[1]);
+    if (chassis_mode == CHASSIS_ZERO_FORCE)
+    {
+        // æ— åŠ›æ¨¡å¼ï¼šæ‰€æœ‰ç”µæœºè¾“å‡ºåŠ›çŸ©æ¸…é›¶
+        chassis->Motor_Joint[0].Control_Torque = 0.0f;
+        chassis->Motor_Joint[1].Control_Torque = 0.0f;
+        chassis->Motor_Wheel[0].Control_Torque = 0.0f;
+        chassis->Motor_Joint[2].Control_Torque = 0.0f;
+        chassis->Motor_Joint[3].Control_Torque = 0.0f;
+        chassis->Motor_Wheel[1].Control_Torque = 0.0f;
+    }
+    else
+    {
+        // å³ä¾§ç”µæœº
+        chassis->Motor_Joint[0].Control_Torque = vmcr->torque_set[0];
+        chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[1];
+        chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
 
-    chassis->Motor_Joint[0].Target_Torque = -vmcl->torque_set[0];
-    chassis->Motor_Joint[1].Target_Torque = -vmcl->torque_set[1];
-    chassis->Motor_Wheel[0].Target_Torque = -chassis->T_L;
-    Motor_Open_Source_4010_TIM_Calculate_PeriodElapsedCallback(&chassis->Motor_Joint[0]);
-    Motor_Open_Source_4010_TIM_Calculate_PeriodElapsedCallback(&chassis->Motor_Joint[1]);
-    Motor_Open_Source_4010_TIM_Calculate_PeriodElapsedCallback(&chassis->Motor_Wheel[0]);
+        // chassis->Motor_Joint[0].Control_Torque = 0.0f;
+        // chassis->Motor_Joint[1].Control_Torque = 0.0f;
+        // chassis->Motor_Wheel[0].Control_Torque = 0.0f;
 
+
+        // å·¦ä¾§ç”µæœº
+         chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[1];
+         chassis->Motor_Joint[3].Control_Torque = vmcl->torque_set[0];
+         chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
+        // chassis->Motor_Joint[2].Control_Torque = 0.0f;
+        // chassis->Motor_Joint[3].Control_Torque = 0.0f;
+        // chassis->Motor_Wheel[1].Control_Torque = 0.0f;
+    }
+    chassis_motor_send_ready = 1;
+}
+
+/**
+ * @brief å®šæ—¶å™¨å‘é€å‡½æ•°
+ * @param
+ * @return
+ */
+void chassis_motor_send_timing_callback(void)
+{
+    if (chassis_motor_send_ready == 0)
+    {
+        return;
+    }
+
+    switch (chassis_motor_send_index)
+    {
+    case 0:
+        Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Joint[0]);
+        Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Joint[1]);
+        Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Joint[2]);
+        Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Joint[3]);
+        break;
+    case 3:
+        Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Wheel[0]);
+        Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Wheel[1]);
+        break;
+    default:
+        break;
+    }
+
+    chassis_motor_send_index++;
+    if (chassis_motor_send_index >= 3)
+    {
+        chassis_motor_send_index = 0;
+    }
 }

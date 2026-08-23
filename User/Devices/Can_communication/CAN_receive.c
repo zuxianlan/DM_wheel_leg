@@ -187,14 +187,14 @@ uint8_t CAN_Send_Data(FDCAN_HandleTypeDef *hcan, uint16_t ID, uint8_t *Data, uin
  * @brief CAN的TIM定时器中断发送回调函数
  *
  */
-void TIM_CAN_PeriodElapsedCallback()
-{
-
-    // CAN1电机   左腿
-    CAN_Send_Data(&hfdcan1, 0x100, CAN1_0x100_Tx_Data, 8);
-
-    // CAN2电机   右腿
-    CAN_Send_Data(&hfdcan2, 0x100, CAN2_0x100_Tx_Data, 8);
-
-}
+// void TIM_CAN_PeriodElapsedCallback()
+// {
+//
+//     // CAN1电机   左腿
+//     CAN_Send_Data(&hfdcan1, 0x100, CAN1_0x100_Tx_Data, 8);
+//
+//     // CAN2电机   右腿
+//     CAN_Send_Data(&hfdcan2, 0x100, CAN2_0x100_Tx_Data, 8);
+//
+// }
 

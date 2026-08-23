@@ -37,6 +37,7 @@
 #include "remote_control.h"
 #include "CAN_callback.h"
 #include "CAN_receive.h"
+#include "vofa.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -65,6 +66,7 @@ void SystemClock_Config(void);
 void PeriphCommonClock_Config(void);
 void MX_FREERTOS_Init(void);
 /* USER CODE BEGIN PFP */
+void chassis_motor_send_timing_callback(void);
 
 /* USER CODE END PFP */
 
@@ -117,25 +119,29 @@ int main(void)
   MX_USART10_UART_Init();
   MX_UART7_Init();
   MX_USART1_UART_Init();
+  MX_TIM4_Init();
   /* USER CODE BEGIN 2 */
   DWT_Init(480);
-
-  // Ò£¿ØÆ÷³õÊ¼»¯
+  // Ò£ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê¼ï¿½ï¿½
   remote_control_init();
 
-  // FDCAN³õÊ¼»¯
+  // FDCANï¿½ï¿½Ê¼ï¿½ï¿½
   CAN_Init(&hfdcan1, CAN_Motor_Call_Back_FDCAN1);
   CAN_Init(&hfdcan2, CAN_Motor_Call_Back_FDCAN2);
   CAN_Init(&hfdcan3, CAN_Motor_Call_Back_FDCAN3);
 
-  // BMI088³õÊ¼»¯
+  // BMI088ï¿½ï¿½Ê¼ï¿½ï¿½
   while (BMI088_init(&hspi2, 0) != BMI088_NO_ERROR)
   {
     ;
   }
-  Power_OUT1_ON;//imu³õÊ¼»¯Íê³É£¬¿É¿ØµçÔ´´ò¿ª£¬ledµÆÁÁ
+  Power_OUT1_ON;//imuï¿½ï¿½Ê¼ï¿½ï¿½ï¿½ï¿½É£ï¿½ï¿½É¿Øµï¿½Ô´ï¿½ò¿ª£ï¿½ledï¿½ï¿½ï¿½ï¿½
   Power_OUT2_ON;
   Power_OUT3_ON;
+  if (HAL_TIM_Base_Start_IT(&htim4) != HAL_OK)
+  {
+    Error_Handler();
+  }
   /* USER CODE END 2 */
 
   /* Call init function for freertos objects (in cmsis_os2.c) */
@@ -262,6 +268,10 @@ void HAL_TIM_PeriodElapsedCallback(TIM_HandleTypeDef *htim)
   if (htim->Instance == TIM2)
   {
     HAL_IncTick();
+  }
+  else if (htim->Instance == TIM4)
+  {
+    chassis_motor_send_timing_callback();
   }
   /* USER CODE BEGIN Callback 1 */
 

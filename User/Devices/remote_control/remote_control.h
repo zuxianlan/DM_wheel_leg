@@ -20,7 +20,7 @@
 #ifndef REMOTE_CONTROL_H
 #define REMOTE_CONTROL_H
 #include "struct_typedef.h"
-#include "bsp_usart.h"
+#include "usart.h"
 
 
 #define SBUS_RX_BUF_NUM 50u//36u
@@ -100,5 +100,6 @@ extern void slove_data_error(void);
 extern void sbus_to_usart1(uint8_t *sbus);
 extern void RC_Init(UART_HandleTypeDef *huart, uint8_t *DstAddress, uint8_t *SecondMemAddress, uint32_t DataLength);
 void USER_USART5_RxHandler(UART_HandleTypeDef *huart,uint16_t Size);
+extern RC_ctrl_t rc_ctrl;
 
 #endif

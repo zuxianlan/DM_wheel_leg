@@ -8,17 +8,19 @@
  */
 void CAN_Motor_Call_Back_FDCAN1(Struct_CAN_Rx_Buffer *Rx_Buffer)
 {
-    //×óÍÈ
+    //ÓÒÍÈ
     switch (Rx_Buffer->Header.Identifier)
     {
-    case 0x103:
-        Motor_Open_Source_4010_CAN_RxCpltCallback(&chassis_move.Motor_Joint[0], Rx_Buffer->Data);
+    case 0x04:
+        Motor_DM_Normal_CAN_RxCpltCallback(&chassis_move.Motor_Joint[1], Rx_Buffer->Data);
         break;
-    case 0x102:
-        Motor_Open_Source_4010_CAN_RxCpltCallback(&chassis_move.Motor_Joint[1], Rx_Buffer->Data);
+    case 0x03:
+        Motor_DM_Normal_CAN_RxCpltCallback(&chassis_move.Motor_Joint[0], Rx_Buffer->Data);
         break;
-    case 0x101:
-        Motor_Open_Source_4010_CAN_RxCpltCallback(&chassis_move.Motor_Wheel[0], Rx_Buffer->Data);
+    case 0x00:
+        Motor_DM_Normal_CAN_RxCpltCallback(&chassis_move.Motor_Wheel[0], Rx_Buffer->Data);
+        break;
+    default:
         break;
     }
 }
@@ -30,17 +32,19 @@ void CAN_Motor_Call_Back_FDCAN1(Struct_CAN_Rx_Buffer *Rx_Buffer)
  */
 void CAN_Motor_Call_Back_FDCAN2(Struct_CAN_Rx_Buffer *Rx_Buffer)
 {
-    //ÓÒÍÈ
+    //×óÍÈ
     switch (Rx_Buffer->Header.Identifier)
     {
-    case 0x101:
-        Motor_Open_Source_4010_CAN_RxCpltCallback(&chassis_move.Motor_Joint[2], Rx_Buffer->Data);
+    case 0x04:
+        Motor_DM_Normal_CAN_RxCpltCallback(&chassis_move.Motor_Joint[3], Rx_Buffer->Data);
         break;
-    case 0x102:
-        Motor_Open_Source_4010_CAN_RxCpltCallback(&chassis_move.Motor_Joint[3], Rx_Buffer->Data);
+    case 0x03:
+        Motor_DM_Normal_CAN_RxCpltCallback(&chassis_move.Motor_Joint[2], Rx_Buffer->Data);
         break;
-    case 0x103:
-        Motor_Open_Source_4010_CAN_RxCpltCallback(&chassis_move.Motor_Wheel[1], Rx_Buffer->Data);
+    case 0x00:
+        Motor_DM_Normal_CAN_RxCpltCallback(&chassis_move.Motor_Wheel[1], Rx_Buffer->Data);
+        break;
+    default:
         break;
     }
 }

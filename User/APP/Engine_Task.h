@@ -2,7 +2,7 @@
 ******************************************************************************
   * @file           : ChassisR_Task.c
   * @author         : zhuhechen
-  * @brief          : ¸ù¾İgagami¸Ä±à
+  * @brief          : åŸºäº gagami ä»£ç ä¿®æ”¹çš„åº•ç›˜ä¸»æ§ä»»åŠ¡
   * @attention      : None
   * @date           : 2026/7/26
   ******************************************************************************
@@ -12,72 +12,80 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include "cmsis_os.h"
+#include "filter.h"
 #include "fsm.h"
 #include "INS_Task.h"
-#include "open_source_4010.h"
+#include "motor_dm.h"
 #include "PID_Control.h"
 #include "remote_control.h"
 #include "slope.h"
 
 /* Define --------------------------------------------------------------------*/
-#define CHASSIS_DT  0.001f  // ¿ØÖÆÖÜÆÚ 1ms
-//Ò¡¸ËËÀÇø
+#define CHASSIS_DT  0.001f  // åº•ç›˜æ§åˆ¶å‘¨æœŸ 1 ms
+// é¥æ§å™¨å‚æ•°
 #define RC_to_Chassis_Yaw_Gain -0.001f
 #define RC_to_Chassis_Leg_Gain 0.0001f
-#define DR16_Rocker_Dead_Zone 0.03f
-//×î´óËÙ¶È
-#define MAX_Velocity 0.5f
+#define DR16_Rocker_Dead_Zone 0.05f
+// æœ€å¤§é€Ÿåº¦
+#define MAX_Velocity 1.0f
+// æœ€å°è…¿é•¿
+#define MIN_LEG_LENGTH 0.1f
+// æœ€å¤§è…¿é•¿
+#define MAX_LEG_LENGTH 0.2f
+// æ¯æ¡è…¿åˆ†æ‹…çš„é‡åŠ›
+#define LEG_MG 15.0f
 /* Enum ----------------------------------------------------------------------*/
 typedef enum
 {
-  CHASSIS_ZERO_FORCE,                     //µ×ÅÌÎŞÁ¦
-  CHASSIS_NO_MOVE,                        //µ×ÅÌ±£³Ö²»¶¯
-  CHASSIS_INFANTRY_FOLLOW_GIMBAL_YAW,     //Õı³£²½±øµ×ÅÌ¸úËæÔÆÌ¨
+  CHASSIS_ZERO_FORCE,                     // åº•ç›˜é›¶åŠ›æ¨¡å¼
+  CHASSIS_NO_MOVE,                        // åº•ç›˜ä¿æŒä¸åŠ¨
+  CHASSIS_INFANTRY_FOLLOW_GIMBAL_YAW,     // åº•ç›˜è·Ÿéšäº‘å°åèˆª
 } chassis_mode_e;
 
 typedef enum
 {
-  NORMAL, // µ×ÅÌÕı³£ĞĞÎª
-  OVER_TURN, // µ×ÅÌ·­µ¹
-  OVER_TURNING, // µ×ÅÌ·­µ½×Ô¾ÈÖĞ
-  READY_TO_JUMP, // ×¼±¸ÌøÔ¾
-  GATHER_STRENGTH, // ĞîÁ¦×¼±¸ÌøÔ¾
-  TAKE_OFF_TO_JUMP, // ÉìÕ¹½øĞĞÌøÔ¾
-  LANDING_CUSHIONING, // ×ÅÂ½»º³å
-  ABOVE_GROUND, // µ×ÅÌÀë¿ªµØÃæ
+  NORMAL, // åº•ç›˜æ­£å¸¸çŠ¶æ€
+  OVER_TURN, // åº•ç›˜ç¿»å€’
+  OVER_TURNING, // åº•ç›˜æ­£åœ¨ç¿»èº«
+  READY_TO_JUMP, // å‡†å¤‡è·³è·ƒ
+  GATHER_STRENGTH, // è·³è·ƒè“„åŠ›
+  TAKE_OFF_TO_JUMP, // èµ·è·³ä¼¸è…¿
+  LANDING_CUSHIONING, // è½åœ°ç¼“å†²
+  ABOVE_GROUND, // åº•ç›˜ç¦»åœ°
 } chassis_fsm_mode_e;
 
 /* Struct --------------------------------------------------------------------*/
 typedef struct
 {
-  const RC_ctrl_t *chassis_RC; //µ×ÅÌÊ¹ÓÃµÄÒ£¿ØÆ÷Ö¸Õë, the point to remote control
+  const RC_ctrl_t * chassis_RC; // é¥æ§å™¨æ•°æ®æŒ‡é’ˆ
   const INS_t *chassis_INS_point;
-  FSM_t FSM; // µ×ÅÌ×´Ì¬»úÇĞ»»º¯Êı
-  Slope_t Slope_Velocity_Speed; //Ğ±ÆÂº¯Êı
+  FSM_t FSM; // åº•ç›˜çŠ¶æ€åˆ‡æ¢çŠ¶æ€æœº
+  Slope_t Slope_Velocity_Speed; // é€Ÿåº¦æ–œå¡å‡½æ•°
 
-  // Class_Filter_Fourier Filter_Fourier_TL;
-  // Class_Filter_Fourier Filter_Fourier_TR;
-  PID_control PID_legL; // ×óÍÈ±äÍÈ³¤pid   Now£ºÕıÔË¶¯Ñ§½â³öµÄµÄL0 Target£ºÒ£¿ØÆ÷ÊäÈë Out£º×óÍÈµÄ¾¶ÏòÁ¦
-  PID_control PID_legR; // ÓÒÍÈ±äÍÈ³¤pid   Now£ºÕıÔË¶¯Ñ§½â³öµÄµÄL0 Target£ºÒ£¿ØÆ÷ÊäÈë Out£ºÓÒÍÈµÄ¾¶ÏòÁ¦
-  PID_control PID_yaw; // Æ«º½½Çpid       Now£ºINS.YawTotalAngle Target£ºÒ£¿ØÆ÷ÊäÈë Out£º×óÓÒÂÖÁ¦¾Ø
-  PID_control PID_roll; // ºá¹ö½Çpid      Now£ºINS.Roll          Target£º0         Out£º×óÓÒÂÖÁ¦¾Ø
-  //PID_control PID_tp; // ·ÀÅü²æpid      Now£º                  Target£º0         Out£º
-  Motor_Open_Source_4010 Motor_Joint[4];  //×óÍÈ£º0 1      ÓÒÍÈ£º2 3
-  Motor_Open_Source_4010 Motor_Wheel[2];  //×óÍÈ£º0        ÓÒÍÈ£º1
+  Class_Filter_Fourier Filter_Fourier_TL;
+  Class_Filter_Fourier Filter_Fourier_TR;
+  PID_control PID_legL; // å·¦è…¿é•¿åº¦ PIDï¼šNow ä¸ºè¿åŠ¨å­¦è®¡ç®—çš„ L0ï¼ŒTarget æ¥è‡ªé¥æ§å™¨ï¼ŒOut ä¸ºå·¦è…¿æ”¯æ’‘åŠ›
+  PID_control PID_legR; // å³è…¿é•¿åº¦ PIDï¼šNow ä¸ºè¿åŠ¨å­¦è®¡ç®—çš„ L0ï¼ŒTarget æ¥è‡ªé¥æ§å™¨ï¼ŒOut ä¸ºå³è…¿æ”¯æ’‘åŠ›
+  PID_control PID_yaw; // åèˆª PIDï¼šNow ä¸º INS.YawTotalAngleï¼ŒTarget æ¥è‡ªé¥æ§å™¨ï¼ŒOut ä¸ºåèˆªè¡¥å¿
+  PID_control PID_roll; // æ¨ªæ»š PIDï¼šNow ä¸º INS.Rollï¼ŒTarget ä¸º 0ï¼ŒOut ä¸ºå·¦å³è…¿æ”¯æ’‘åŠ›è¡¥å¿
+  PID_control PID_tp; // è…¿éƒ¨å§¿æ€ PIDï¼šTarget ä¸º 0
+  Motor_DM_Normal Motor_Joint[4];  // å³è…¿ï¼š0ã€1ï¼›å·¦è…¿ï¼š3ã€2
+  Motor_DM_Normal Motor_Wheel[2];  // å³è½®ï¼š0ï¼›å·¦è½®ï¼š1
 
-  float Target_Velocity;//ÆÚÍûËÙ¶È m/s
-  float Target_X;//ÆÚÍûÎ»ÖÃ m
-  float Target_Yaw;//ÆÚÍûYaw½Ç
-  float Target_Roll;//ÆÚÍûRoll½Ç
-  float Target_Leg_l;//ÆÚÍû×óÍÈ³¤
-  float Target_Leg_r;//ÆÚÍûÓÒÍÈ³¤
-  //float Target_leg;//ÆÚÍûÍÈ³¤
+  float Target_Velocity;// åº•ç›˜ç›®æ ‡é€Ÿåº¦ m/s
+  float Target_X;// åº•ç›˜ç›®æ ‡ä½ç½® m
+  float Target_Yaw;// åº•ç›˜ç›®æ ‡åèˆªè§’
+  float Target_Roll;// åº•ç›˜ç›®æ ‡æ¨ªæ»šè§’
+  float Target_Theta;
+  float Target_Leg_l;// å·¦è…¿ç›®æ ‡é•¿åº¦
+  float Target_Leg_r;// å³è…¿ç›®æ ‡é•¿åº¦
+  //float Target_leg;// ç›®æ ‡è…¿é•¿
   //float last_Target_leg;
 
   float Ref_X;
   float Velocity;
-  // float X_filter;//ÂË²¨ºó³µÌåÎ»ÖÃ m
-  // float Velocity_filter;//ÂË²¨ºó³µÌåËÙ¶È m/s
+  // float X_filter;// æ»¤æ³¢åçš„åº•ç›˜ä½ç½® m
+  // float Velocity_filter;// æ»¤æ³¢åçš„åº•ç›˜é€Ÿåº¦ m/s
 
   // float pitch_r;
   // float d_pitch_r;
@@ -87,32 +95,24 @@ typedef struct
   float d_pitch;
   float roll;
   float total_yaw;
-  //float theta_err;//Á½ÍÈ¼Ğ½ÇÎó²î
+  float theta_err;// ä¸¤è…¿å¤¹è§’è¯¯å·®
 
-  // float Yaw_turn_T;//yawÖá²¹³¥
-  // float roll_f0;//rollÖá²¹³¥
-  // float leg_tp;//·ÀÅü²æ²¹³¥
+  // float Yaw_turn_T;// åèˆªè½´è¡¥å¿
+  // float roll_f0;// æ¨ªæ»šè½´è¡¥å¿
+  // float leg_tp;// è…¿éƒ¨åŠ›çŸ©è¡¥å¿
 
-  float T_L; // ÂÖµç»ú×ª¾Ø
-  float Tp_L; // ÷Å¹Ø½Ú×ª¾Ø
-  float T_R; // ÂÖµç»ú×ª¾Ø
-  float Tp_R; // ÷Å¹Ø½Ú×ª¾Ø
+  float T_L; // å·¦è½®è½¬çŸ©
+  float Tp_L; // å·¦è…¿å…³èŠ‚è½¬çŸ©
+  float T_R; // å³è½®è½¬çŸ©
+  float Tp_R; // å³è…¿å…³èŠ‚è½¬çŸ©
 
 } chassis_move_t;
 
-// // ÕûÌåÊı¾İ
-// typedef struct
-// {
-//
-//   float Target_X;
-//   float Target_Velocity;
-//   float Target_Yaw;
-//   float Target_Roll;
-//   float Target_Theta;
-// } leg_control_t;
 
 /* Function Declaration ------------------------------------------------------*/
+void chassis_motor_send_timing_callback(void);
 
 /* Function ------------------------------------------------------------------*/
 extern chassis_move_t chassis_move;
+extern float leg_control_channel;
 #endif //MY_WHEEL_LEG_ENGINE_TASK_H
