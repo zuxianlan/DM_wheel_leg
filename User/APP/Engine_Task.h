@@ -33,7 +33,7 @@
 // 最大腿长
 #define MAX_LEG_LENGTH 0.2f
 // 每条腿分担的重力
-#define LEG_MG 15.0f
+#define LEG_MG 0.0f
 /* Enum ----------------------------------------------------------------------*/
 typedef enum
 {

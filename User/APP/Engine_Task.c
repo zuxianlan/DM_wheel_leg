@@ -66,7 +66,7 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
 
     chassis_move_init->PID_yaw.Target = 0.0f;
     chassis_move_init->Target_X = 0.0f;
-    chassis_move_init->Target_Leg_l = 0.15f;   // 默认腿长 0.15m
+    chassis_move_init->Target_Leg_l = 0.15f;   // 默认腿长
     chassis_move_init->Target_Leg_r = 0.15f;
 
     /* 电机布局：
@@ -87,9 +87,9 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
     Filter_Fourier_Init(&chassis_move_init->Filter_Fourier_TR, 0.0f, 0.0f, Filter_Fourier_Type_LOWPASS, 1.0f, 0.0f, 1000.0f);
 
     // 底盘 PID 初始化
-    PID_Init(&chassis_move_init->PID_legR, 30.0f, 0.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
-    PID_Init(&chassis_move_init->PID_legL, 30.0f, 0.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
-    PID_Init(&chassis_move_init->PID_tp, 10.0f, 0.0f, 1.0f, 0.0f, 0.0f, 2.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legR, 10.0f, 0.0f, 0.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legL, 10.0f, 0.0f, 0.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_tp, 5.0f, 0.0f, 1.0f, 0.0f, 0.0f, 2.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_roll, 10.0f, 0.0f, 10.0f, 0.0f, 0.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_yaw, 2.5f, 0.0f, 0.3f, 0.0f, 0.0f, 1.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
 
@@ -190,12 +190,6 @@ static void chassis_set_control(chassis_move_t *chassis)
       Math_Constrain(&chassis_move.Target_Leg_l, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
       Math_Constrain(&chassis_move.Target_Leg_r, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
 
-      //leg_control_channel = float_constrain((vz_channel * RC_to_Chassis_Leg_Gain + 0.15f), 0.1f, 0.2f);
-      // // 设置左腿长度目标
-      // chassis_move.Target_Leg_l = vz_channel * RC_to_Chassis_Leg_Gain;
-      // // 设置右腿长度目标
-      // chassis_move.Target_Leg_r = vz_channel * RC_to_Chassis_Leg_Gain;
-
       chassis_control_loop(chassis, &right_vmc_leg, &left_vmc_leg);
   }
 }
@@ -269,19 +263,19 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
     else
     {
         // 右侧电机
-        chassis->Motor_Joint[0].Control_Torque = vmcr->torque_set[0];
-        chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[1];
-        chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
+        // chassis->Motor_Joint[0].Control_Torque = vmcr->torque_set[0];
+        // chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[1];
+        // chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
 
-        // chassis->Motor_Joint[0].Control_Torque = 0.0f;
-        // chassis->Motor_Joint[1].Control_Torque = 0.0f;
-        // chassis->Motor_Wheel[0].Control_Torque = 0.0f;
+        chassis->Motor_Joint[0].Control_Torque = 0.0f;
+        chassis->Motor_Joint[1].Control_Torque = 0.0f;
+        chassis->Motor_Wheel[0].Control_Torque = 0.0f;
 
 
         // 左侧电机
-         chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[1];
-         chassis->Motor_Joint[3].Control_Torque = vmcl->torque_set[0];
-         chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
+        chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[0];
+        chassis->Motor_Joint[3].Control_Torque = vmcl->torque_set[1];
+        chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
         // chassis->Motor_Joint[2].Control_Torque = 0.0f;
         // chassis->Motor_Joint[3].Control_Torque = 0.0f;
         // chassis->Motor_Wheel[1].Control_Torque = 0.0f;

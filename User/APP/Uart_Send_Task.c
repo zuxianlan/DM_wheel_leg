@@ -35,11 +35,11 @@ void UART_Send_Task(void)
         // data[5] = chassis_move.Motor_Joint[2].Rx_Data.Now_Angle;
         // data[6] = left_vmc_leg.phi4;
 
-        data[2] = right_vmc_leg.phi1;
+        //data[2] = right_vmc_leg.phi1;
         data[3] = left_vmc_leg.phi1;
-        data[4] = right_vmc_leg.phi4;
+        //data[4] = right_vmc_leg.phi4;
         data[5] = left_vmc_leg.phi4;
-        data[6] = right_vmc_leg.theta;
+        //data[6] = right_vmc_leg.theta;
         data[7] = left_vmc_leg.theta;
 
         // data[2] = right_vmc_leg.L0;
