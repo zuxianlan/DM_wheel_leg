@@ -49,9 +49,9 @@ static void chassisR_feedback_update(chassis_move_t *chassis, vmc_leg_t *vmc)
   // 右腿关节电机
   // 编码器零位到运动学零位需要加上偏移
   vmc->phi1    = chassis->Motor_Joint[0].Rx_Data.Now_Angle + PI*8.0f + PI/2.0f;
-  vmc->phi4    = chassis->Motor_Joint[1].Rx_Data.Now_Angle + PI*8.0f + PI/2.0f;
+  vmc->phi4    = chassis->Motor_Joint[1].Rx_Data.Now_Angle + PI/2.0f;
   vmc->d_phi1  = chassis->Motor_Joint[0].Rx_Data.Now_Omega;
-  vmc->d_phi4  = -chassis->Motor_Joint[1].Rx_Data.Now_Omega;
+  vmc->d_phi4  = chassis->Motor_Joint[1].Rx_Data.Now_Omega;
 
 }
 

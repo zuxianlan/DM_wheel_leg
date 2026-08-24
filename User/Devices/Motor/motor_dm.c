@@ -320,7 +320,7 @@ void Motor_DM_Normal_Data_Process(Motor_DM_Normal *motor)
             Rx_Buffer.Data;
 
     // 电机ID不匹配, 则不进行处理
-    if (tmp_buffer->CAN_ID != (motor->CAN_Tx_ID & 0x0f))
+    if (tmp_buffer->CAN_ID != motor->CAN_Tx_ID)
     {
         return;
     }

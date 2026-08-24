@@ -87,10 +87,10 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
     Filter_Fourier_Init(&chassis_move_init->Filter_Fourier_TR, 0.0f, 0.0f, Filter_Fourier_Type_LOWPASS, 1.0f, 0.0f, 1000.0f);
 
     // 底盘 PID 初始化
-    PID_Init(&chassis_move_init->PID_legR, 10.0f, 0.0f, 0.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
-    PID_Init(&chassis_move_init->PID_legL, 10.0f, 0.0f, 0.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legR, 150.0f, 2.0f, 50.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legL, 5.0f, 0.0f, 2.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_tp, 5.0f, 0.0f, 1.0f, 0.0f, 0.0f, 2.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
-    PID_Init(&chassis_move_init->PID_roll, 10.0f, 0.0f, 10.0f, 0.0f, 0.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_roll, 5.0f, 0.0f, 10.0f, 0.0f, 0.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_yaw, 2.5f, 0.0f, 0.3f, 0.0f, 0.0f, 1.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
 
     // 使能电机
@@ -237,8 +237,10 @@ static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_l
   chassis->PID_legR.Now = vmcr->L0;
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_legR);
 
-  vmcr->F0 = LEG_MG / arm_cos_f32(vmcr->theta) + chassis->PID_legR.Out - chassis->PID_roll.Out;
-  vmcl->F0 = LEG_MG / arm_cos_f32(vmcl->theta) + chassis->PID_legL.Out + chassis->PID_roll.Out;
+  // vmcr->F0 = LEG_MG / arm_cos_f32(vmcr->theta) + chassis->PID_legR.Out - chassis->PID_roll.Out;
+  // vmcl->F0 = LEG_MG / arm_cos_f32(vmcl->theta) + chassis->PID_legL.Out + chassis->PID_roll.Out;
+  vmcr->F0 = LEG_MG / arm_cos_f32(vmcr->theta) + chassis->PID_legR.Out;
+  vmcl->F0 = LEG_MG / arm_cos_f32(vmcl->theta) + chassis->PID_legL.Out;
   // 更新目标位置
   chassis->Target_X = chassis->Target_X + chassis->Target_Velocity*(CHASSIS_DT);
 }
@@ -263,19 +265,19 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
     else
     {
         // 右侧电机
-        // chassis->Motor_Joint[0].Control_Torque = vmcr->torque_set[0];
-        // chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[1];
-        // chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
+        chassis->Motor_Joint[0].Control_Torque = -vmcr->torque_set[1];
+        chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[0];
+        //chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
 
-        chassis->Motor_Joint[0].Control_Torque = 0.0f;
-        chassis->Motor_Joint[1].Control_Torque = 0.0f;
+        // chassis->Motor_Joint[0].Control_Torque = 0.0f;
+        // chassis->Motor_Joint[1].Control_Torque = 0.0f;
         chassis->Motor_Wheel[0].Control_Torque = 0.0f;
 
 
         // 左侧电机
-        chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[0];
-        chassis->Motor_Joint[3].Control_Torque = vmcl->torque_set[1];
-        chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
+        // chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[0];
+        // chassis->Motor_Joint[3].Control_Torque = vmcl->torque_set[1];
+        // chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
         // chassis->Motor_Joint[2].Control_Torque = 0.0f;
         // chassis->Motor_Joint[3].Control_Torque = 0.0f;
         // chassis->Motor_Wheel[1].Control_Torque = 0.0f;
@@ -303,7 +305,7 @@ void chassis_motor_send_timing_callback(void)
         Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Joint[2]);
         Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Joint[3]);
         break;
-    case 3:
+    case 2:
         Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Wheel[0]);
         Motor_DM_Normal_TIM_Send_PeriodElapsedCallback(&chassis_move.Motor_Wheel[1]);
         break;
