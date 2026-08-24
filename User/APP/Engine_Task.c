@@ -66,8 +66,8 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
 
     chassis_move_init->PID_yaw.Target = 0.0f;
     chassis_move_init->Target_X = 0.0f;
-    chassis_move_init->Target_Leg_l = 0.15f;   // 默认腿长
-    chassis_move_init->Target_Leg_r = 0.15f;
+    // chassis_move_init->Target_Leg_l = 0.15f;   // 默认腿长
+    // chassis_move_init->Target_Leg_r = 0.15f;
 
     /* 电机布局：
      * 3 0
@@ -87,7 +87,7 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
     Filter_Fourier_Init(&chassis_move_init->Filter_Fourier_TR, 0.0f, 0.0f, Filter_Fourier_Type_LOWPASS, 1.0f, 0.0f, 1000.0f);
 
     // 底盘 PID 初始化
-    PID_Init(&chassis_move_init->PID_legR, 150.0f, 2.0f, 50.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legR, 130.0f, 30.0f, 10.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_legL, 5.0f, 0.0f, 2.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_tp, 5.0f, 0.0f, 1.0f, 0.0f, 0.0f, 2.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_roll, 5.0f, 0.0f, 10.0f, 0.0f, 0.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
@@ -181,14 +181,13 @@ static void chassis_set_control(chassis_move_t *chassis)
       // 设置 theta 误差目标
       chassis_move.Target_Theta = 0.0f;
 
-      if (Float_Math_Abs(vz_channel) > DR16_Rocker_Dead_Zone)
-      {
-          chassis_move.Target_Leg_l += vz_channel * RC_to_Chassis_Leg_Gain;
-          chassis_move.Target_Leg_r += vz_channel * RC_to_Chassis_Leg_Gain;
-      }
+      chassis_move.Target_Leg_l = vz_channel * RC_to_Chassis_Leg_Gain;
+      chassis_move.Target_Leg_r = vz_channel * RC_to_Chassis_Leg_Gain;
+      // chassis_move.Target_Leg_l = vz_channel * 0.1f + 0.15f;
+      // chassis_move.Target_Leg_r = vz_channel * 0.1f + 0.15f;
 
-      Math_Constrain(&chassis_move.Target_Leg_l, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
-      Math_Constrain(&chassis_move.Target_Leg_r, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
+      // Math_Constrain(&chassis_move.Target_Leg_l, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
+      // Math_Constrain(&chassis_move.Target_Leg_r, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
 
       chassis_control_loop(chassis, &right_vmc_leg, &left_vmc_leg);
   }
@@ -226,13 +225,13 @@ static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_l
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_tp);
 
   // 设置左腿长度目标
-  chassis->PID_legL.Target = chassis->Target_Leg_l;
+  chassis->PID_legL.Target += chassis->Target_Leg_l;
   Math_Constrain(&chassis->PID_legL.Target, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
   chassis->PID_legL.Now = vmcl->L0;
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_legL);
 
   // 设置右腿长度目标
-  chassis->PID_legR.Target = chassis->Target_Leg_r;
+  chassis->PID_legR.Target += chassis->Target_Leg_r;
   Math_Constrain(&chassis->PID_legR.Target, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
   chassis->PID_legR.Now = vmcr->L0;
   PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_legR);
@@ -267,6 +266,8 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
         // 右侧电机
         chassis->Motor_Joint[0].Control_Torque = -vmcr->torque_set[1];
         chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[0];
+        // chassis->Motor_Joint[0].Control_Torque = vmcr->torque_set[0];
+        // chassis->Motor_Joint[1].Control_Torque = vmcr->torque_set[1];
         //chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
 
         // chassis->Motor_Joint[0].Control_Torque = 0.0f;

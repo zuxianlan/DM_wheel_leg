@@ -24,12 +24,12 @@
 #define CHASSIS_DT  0.001f  // 底盘控制周期 1 ms
 // 遥控器参数
 #define RC_to_Chassis_Yaw_Gain -0.001f
-#define RC_to_Chassis_Leg_Gain 0.0001f
-#define DR16_Rocker_Dead_Zone 0.05f
+#define RC_to_Chassis_Leg_Gain 0.0005f
+#define DR16_Rocker_Dead_Zone 0.03f
 // 最大速度
 #define MAX_Velocity 1.0f
 // 最小腿长
-#define MIN_LEG_LENGTH 0.1f
+#define MIN_LEG_LENGTH 0.07f
 // 最大腿长
 #define MAX_LEG_LENGTH 0.2f
 // 每条腿分担的重力
