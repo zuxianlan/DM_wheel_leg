@@ -115,8 +115,10 @@ static void chassis_feedback_update(chassis_move_t *chassis)
     chassis->roll = chassis->chassis_INS_point->Roll;
     chassis->theta_err =left_vmc_leg.theta - right_vmc_leg.theta;
 
-    chassis_move.Velocity = (chassis_move.Motor_Wheel[1].Rx_Data.Now_Omega) * (0.0603f);
-    chassis_move.Ref_X += chassis_move.Velocity * (CHASSIS_DT);
+    float v_r = chassis->Motor_Wheel[0].Rx_Data.Now_Omega * 0.0603f;
+    float v_l = chassis->Motor_Wheel[1].Rx_Data.Now_Omega * 0.0603f;
+    chassis_move.Velocity = (v_r + v_l) * 0.5f;
+    chassis_move.Ref_X += chassis_move.Velocity * CHASSIS_DT;
 }
 
 /**
@@ -183,11 +185,6 @@ static void chassis_set_control(chassis_move_t *chassis)
 
       chassis_move.Target_Leg_l = vz_channel * RC_to_Chassis_Leg_Gain;
       chassis_move.Target_Leg_r = vz_channel * RC_to_Chassis_Leg_Gain;
-      // chassis_move.Target_Leg_l = vz_channel * 0.1f + 0.15f;
-      // chassis_move.Target_Leg_r = vz_channel * 0.1f + 0.15f;
-
-      // Math_Constrain(&chassis_move.Target_Leg_l, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
-      // Math_Constrain(&chassis_move.Target_Leg_r, MIN_LEG_LENGTH, MAX_LEG_LENGTH);
 
       chassis_control_loop(chassis, &right_vmc_leg, &left_vmc_leg);
   }
@@ -264,9 +261,9 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
     else
     {
         // 右侧电机
-        // chassis->Motor_Joint[0].Control_Torque = -vmcr->torque_set[1];
-        // chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[0];
-        // chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
+        chassis->Motor_Joint[0].Control_Torque = -vmcr->torque_set[1];
+        chassis->Motor_Joint[1].Control_Torque = -vmcr->torque_set[0];
+        chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
 
         // chassis->Motor_Joint[0].Control_Torque = 0.0f;
         // chassis->Motor_Joint[1].Control_Torque = 0.0f;

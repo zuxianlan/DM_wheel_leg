@@ -104,7 +104,7 @@ static void chassisR_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
   // 输出滤波
   Filter_Fourier_Set_Now(&chassis->Filter_Fourier_TR, chassis->T_R);
   Filter_Fourier_TIM_Calculate_PeriodElapsedCallback(&chassis->Filter_Fourier_TR);
-  chassis->T_R = chassis->Filter_Fourier_TR.Out - chassis->PID_yaw.Out;
+  chassis->T_R = chassis->Filter_Fourier_TR.Out + chassis->PID_yaw.Out;
 
   if (right_vmc_leg.theta<PI/2 && right_vmc_leg.theta> -PI/2)
   {
