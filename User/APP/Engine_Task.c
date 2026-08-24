@@ -87,8 +87,8 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
     Filter_Fourier_Init(&chassis_move_init->Filter_Fourier_TR, 0.0f, 0.0f, Filter_Fourier_Type_LOWPASS, 1.0f, 0.0f, 1000.0f);
 
     // 底盘 PID 初始化
-    PID_Init(&chassis_move_init->PID_legR, 130.0f, 30.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
-    PID_Init(&chassis_move_init->PID_legL, 130.0f, 30.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legR, 300.0f, 100.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
+    PID_Init(&chassis_move_init->PID_legL, 300.0f, 100.0f, 20.0f, 0.0f, 10.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_ENABLE);
     PID_Init(&chassis_move_init->PID_tp, 5.0f, 0.0f, 1.0f, 0.0f, 0.0f, 2.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_roll, 5.0f, 0.0f, 10.0f, 0.0f, 0.0f, 90.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
     PID_Init(&chassis_move_init->PID_yaw, 2.5f, 0.0f, 0.3f, 0.0f, 0.0f, 1.0f, 0.001f, 0.0f, 0.0f, 0.0f, 0.0f, PID_D_First_DISABLE);
@@ -115,7 +115,7 @@ static void chassis_feedback_update(chassis_move_t *chassis)
     chassis->roll = chassis->chassis_INS_point->Roll;
     chassis->theta_err =left_vmc_leg.theta - right_vmc_leg.theta;
 
-    chassis_move.Velocity = (chassis_move.Motor_Wheel[0].Rx_Data.Now_Omega) * (0.0603f);
+    chassis_move.Velocity = (chassis_move.Motor_Wheel[1].Rx_Data.Now_Omega) * (0.0603f);
     chassis_move.Ref_X += chassis_move.Velocity * (CHASSIS_DT);
 }
 
@@ -276,7 +276,7 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
         // 左侧电机
         chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[1];
         chassis->Motor_Joint[3].Control_Torque = -vmcl->torque_set[0];
-        //chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
+        chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
         // chassis->Motor_Joint[2].Control_Torque = 0.0f;
         // chassis->Motor_Joint[3].Control_Torque = 0.0f;
         // chassis->Motor_Wheel[1].Control_Torque = 0.0f;
