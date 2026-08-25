@@ -35,8 +35,8 @@
 void VMC_Calc_1(vmc_leg_t *vmc, float dt)
 {
   static float pitch, d_pitch, alpha;
-  pitch = -vmc->INS_point->Pitch;
-  d_pitch = -vmc->INS_point->Gyro[0];
+  pitch = vmc->INS_point->Pitch;
+  d_pitch = vmc->INS_point->Gyro[0];
 
   // 计算得到腿长l0和phi0
   leg_position(vmc->phi1, vmc->phi4, &vmc->L0, &vmc->phi0);
