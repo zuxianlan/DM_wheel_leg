@@ -48,10 +48,14 @@ static void chassisR_feedback_update(chassis_move_t *chassis, vmc_leg_t *vmc)
 {
   // 右腿关节电机
   // 编码器零位到运动学零位需要加上偏移
-  vmc->phi1    = chassis->Motor_Joint[0].Rx_Data.Now_Angle + PI*8.0f + PI/2.0f;
-  vmc->phi4    = chassis->Motor_Joint[1].Rx_Data.Now_Angle + PI/2.0f;
-  vmc->d_phi1  = chassis->Motor_Joint[0].Rx_Data.Now_Omega;
-  vmc->d_phi4  = chassis->Motor_Joint[1].Rx_Data.Now_Omega;
+  // vmc->phi1    = chassis->Motor_Joint[0].Rx_Data.Now_Angle + PI*8.0f + PI/2.0f;
+  // vmc->phi4    = chassis->Motor_Joint[1].Rx_Data.Now_Angle + PI/2.0f;
+  // vmc->d_phi1  = chassis->Motor_Joint[0].Rx_Data.Now_Omega;
+  // vmc->d_phi4  = chassis->Motor_Joint[1].Rx_Data.Now_Omega;
+  vmc->phi4    = -(chassis->Motor_Joint[0].Rx_Data.Now_Angle + PI*8.0f - PI/2.0f);
+  vmc->phi1    = (-chassis->Motor_Joint[1].Rx_Data.Now_Angle + PI/2.0f);
+  vmc->d_phi4  = -chassis->Motor_Joint[0].Rx_Data.Now_Omega;
+  vmc->d_phi1  = -chassis->Motor_Joint[1].Rx_Data.Now_Omega;
 
 }
 
@@ -90,7 +94,7 @@ static void chassisR_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[0][1]*(vmc->d_theta)
               +LQR_K_L[0][2]*(chassis->Ref_X - chassis->Target_X)
               +LQR_K_L[0][3]*(chassis->Velocity - chassis->Target_Velocity)
-              +LQR_K_L[0][4]*(chassis->pitch)
+              +LQR_K_L[0][4]*(chassis->pitch)*0.3f
               +LQR_K_L[0][5]*(chassis->d_pitch));
 
   //髋关节两个电机力矩
@@ -98,7 +102,7 @@ static void chassisR_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[1][1]*(vmc->d_theta)
               +LQR_K_L[1][2]*(chassis->Ref_X - chassis->Target_X)
               +LQR_K_L[1][3]*(chassis->Velocity - chassis->Target_Velocity)
-              +LQR_K_L[1][4]*(chassis->pitch)
+              +LQR_K_L[1][4]*(chassis->pitch)*0.3f
               +LQR_K_L[1][5]*(chassis->d_pitch));
 
   // 输出滤波

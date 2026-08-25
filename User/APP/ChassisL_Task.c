@@ -95,7 +95,7 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[0][1]*(vmc->d_theta)
               +LQR_K_L[0][2]*(chassis->Ref_X - chassis->Target_X)
               +LQR_K_L[0][3]*(chassis->Velocity - chassis->Target_Velocity)
-              +LQR_K_L[0][4]*(chassis->pitch)
+              +LQR_K_L[0][4]*(chassis->pitch)*0.3f
               +LQR_K_L[0][5]*(chassis->d_pitch));
 
   //髋关节两个电机力矩
@@ -103,7 +103,7 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[1][1]*(vmc->d_theta)
               +LQR_K_L[1][2]*(chassis->Ref_X - chassis->Target_X)
               +LQR_K_L[1][3]*(chassis->Velocity - chassis->Target_Velocity)
-              +LQR_K_L[1][4]*(chassis->pitch)
+              +LQR_K_L[1][4]*(chassis->pitch)*0.3f
               +LQR_K_L[1][5]*(chassis->d_pitch));
 
   // 输出滤波

@@ -66,8 +66,8 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
 
     chassis_move_init->PID_yaw.Target = 0.0f;
     chassis_move_init->Target_X = 0.0f;
-    // chassis_move_init->Target_Leg_l = 0.15f;   // 默认腿长
-    // chassis_move_init->Target_Leg_r = 0.15f;
+    chassis_move_init->Target_Leg_l = 0.1f;   // 默认腿长
+    chassis_move_init->Target_Leg_r = 0.1f;
 
     /* 电机布局：
      * 3 0
@@ -108,14 +108,14 @@ static void chassis_move_init(chassis_move_t *chassis_move_init)
  */
 static void chassis_feedback_update(chassis_move_t *chassis)
 {
-    // chassis->pitch = chassis->chassis_INS_point->Pitch;
-    // chassis->d_pitch = chassis->chassis_INS_point->Gyro[0];
-    // chassis->total_yaw = chassis->chassis_INS_point->YawTotalAngle;
-    // chassis->roll = chassis->chassis_INS_point->Roll;
-    chassis->pitch = 0.0f;
-    chassis->d_pitch = 0.0f;
-    chassis->total_yaw = 0.0f;
-    chassis->roll = 0.0f;
+    chassis->pitch = chassis->chassis_INS_point->Pitch;
+    chassis->d_pitch = chassis->chassis_INS_point->Gyro[1];
+    chassis->total_yaw = chassis->chassis_INS_point->YawTotalAngle;
+    chassis->roll = chassis->chassis_INS_point->Roll;
+    // chassis->pitch = 0.0f;
+    // chassis->d_pitch = 0.0f;
+    // chassis->total_yaw = 0.0f;
+    // chassis->roll = 0.0f;
 
     chassis->theta_err = -(left_vmc_leg.theta + right_vmc_leg.theta);
 
@@ -223,7 +223,7 @@ static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_l
   chassis->PID_tp.Target = chassis->Target_Theta;
   Math_Constrain(&chassis->PID_tp.Target, -PI/6.0f, PI/6.0f);
   chassis->PID_tp.Now = chassis->theta_err;
-  PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_tp);
+  //PID_TIM_Adjust_PeriodElapsedCallback(&chassis->PID_tp);
 
   // 设置左腿长度目标
   chassis->PID_legL.Target += chassis->Target_Leg_l;
@@ -267,21 +267,21 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
         // 右侧电机
         chassis->Motor_Joint[0].Control_Torque = vmcr->torque_set[0];
         chassis->Motor_Joint[1].Control_Torque = vmcr->torque_set[1];
-        chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
+        //chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
 
         // chassis->Motor_Joint[0].Control_Torque = 0.0f;
         // chassis->Motor_Joint[1].Control_Torque = 0.0f;
-        //chassis->Motor_Wheel[0].Control_Torque = 0.0f;
+        chassis->Motor_Wheel[0].Control_Torque = 0.0f;
 
 
         // 左侧电机
-        chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[1];
-        chassis->Motor_Joint[3].Control_Torque = -vmcl->torque_set[0];
-        chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
+         chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[1];
+         chassis->Motor_Joint[3].Control_Torque = -vmcl->torque_set[0];
+         //chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
 
         // chassis->Motor_Joint[2].Control_Torque = 0.0f;
         // chassis->Motor_Joint[3].Control_Torque = 0.0f;
-        //chassis->Motor_Wheel[1].Control_Torque = 0.0f;
+        chassis->Motor_Wheel[1].Control_Torque = 0.0f;
     }
     chassis_motor_send_ready = 1;
 }

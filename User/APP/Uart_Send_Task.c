@@ -33,18 +33,21 @@ void UART_Send_Task(void)
         // data[3] = right_vmc_leg.d_phi4;
         //data[4] = left_vmc_leg.phi4;
 
-        // data[2] = right_vmc_leg.phi1;
-        // data[3] = left_vmc_leg.phi1;
-        // data[4] = right_vmc_leg.phi4;
-        // data[5] = left_vmc_leg.phi4;
-        // data[6] = right_vmc_leg.theta;
-        // data[7] = left_vmc_leg.theta;
+        data[0] = right_vmc_leg.phi1;
+        data[1] = right_vmc_leg.d_phi1;
+        data[2] = right_vmc_leg.phi4;
+        data[3] = right_vmc_leg.d_phi4;
 
-        data[0] = chassis_move.Target_Yaw;
-        data[1] = chassis_move.Target_Velocity;
-        data[2] = chassis_move.Target_Leg_l;
-        data[3] = right_vmc_leg.theta;
-        data[4] = left_vmc_leg.theta;
+        // data[0] = left_vmc_leg.phi1;
+        // data[1] = left_vmc_leg.d_phi1;
+        // data[2] = left_vmc_leg.phi4;
+        // data[3] = left_vmc_leg.d_phi4;
+
+        // data[0] = chassis_move.Target_Yaw;
+        // data[1] = chassis_move.Target_Velocity;
+        // data[2] = chassis_move.Target_Leg_l;
+        // data[3] = right_vmc_leg.theta;
+        // data[4] = left_vmc_leg.theta;
         //data[5] = chassis_move.Motor_Joint[3].Control_Torque;
 
         // data[0] = chassis_move.Motor_Joint[0].Control_Torque;
