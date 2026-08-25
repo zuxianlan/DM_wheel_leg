@@ -113,7 +113,7 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
 
   if (left_vmc_leg.theta<PI/2 && left_vmc_leg.theta> -PI/2)
   {
-    vmc->Tp = chassis->Tp_L - chassis->PID_tp.Out;
+    vmc->Tp = chassis->Tp_L + chassis->PID_tp.Out;
   }
   else
   {
