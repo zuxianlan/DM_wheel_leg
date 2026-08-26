@@ -239,8 +239,6 @@ static void chassis_control_loop(chassis_move_t *chassis, vmc_leg_t *vmcr, vmc_l
 
   vmcr->F0 = LEG_MG / arm_cos_f32(vmcr->theta) + chassis->PID_legR.Out - chassis->PID_roll.Out;
   vmcl->F0 = LEG_MG / arm_cos_f32(vmcl->theta) + chassis->PID_legL.Out + chassis->PID_roll.Out;
-  // vmcr->F0 = LEG_MG / arm_cos_f32(vmcr->theta) + chassis->PID_legR.Out;
-  // vmcl->F0 = LEG_MG / arm_cos_f32(vmcl->theta) + chassis->PID_legL.Out;
   // 更新目标位置
   chassis->Target_X = chassis->Target_X + chassis->Target_Velocity*(CHASSIS_DT);
 }
@@ -265,9 +263,6 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
     else
     {
         // 右侧电机
-        // chassis->Motor_Joint[0].Control_Torque = vmcr->torque_set[0];
-        // chassis->Motor_Joint[1].Control_Torque = vmcr->torque_set[1];
-        // //chassis->Motor_Wheel[0].Control_Torque = chassis->T_R;
 
         chassis->Motor_Joint[0].Control_Torque = float_constrain(vmcr->torque_set[0], -3.0f, 3.0f);
         chassis->Motor_Joint[1].Control_Torque = float_constrain(vmcr->torque_set[1], -3.0f, 3.0f);
@@ -279,9 +274,6 @@ static void chassis_output_to_motor(chassis_move_t *chassis, vmc_leg_t *vmcr, vm
 
 
         // 左侧电机
-        // chassis->Motor_Joint[2].Control_Torque = -vmcl->torque_set[1];
-        // chassis->Motor_Joint[3].Control_Torque = -vmcl->torque_set[0];
-        // //chassis->Motor_Wheel[1].Control_Torque = chassis->T_L;
 
         chassis->Motor_Joint[2].Control_Torque = float_constrain(-vmcl->torque_set[1], -3.0f, 3.0f);
         chassis->Motor_Joint[3].Control_Torque = float_constrain(-vmcl->torque_set[0], -3.0f, 3.0f);
