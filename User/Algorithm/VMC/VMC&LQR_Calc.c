@@ -34,7 +34,7 @@
  */
 void VMC_Calc_1(vmc_leg_t *vmc, float dt)
 {
-  static float pitch, d_pitch, alpha;
+  static float pitch, d_pitch;
   pitch = vmc->INS_point->Pitch;
   d_pitch = vmc->INS_point->Gyro[1];
   // pitch = 0.0f;

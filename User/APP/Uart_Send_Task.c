@@ -11,9 +11,10 @@ void UART_Send_Task(void)
     while (1)
     {
         float data[8];
-        // data[0] = chassis_move.roll;
-        // data[1] = chassis_move.pitch;
-        // data[2] = chassis_move.d_pitch;
+        data[0] = chassis_move.pitch;
+        data[1] = chassis_move.d_pitch;
+        data[2] = chassis_move.roll;
+        data[3] = chassis_move.chassis_INS_point->Gyro[0];
         // data[3] = right_vmc_leg.INS_point->Gyro[0];
 
         // data[2] = chassis_move.chassis_RC->RC.ch[1];
@@ -46,8 +47,8 @@ void UART_Send_Task(void)
         // data[0] = chassis_move.Target_Yaw;
         // data[1] = chassis_move.Target_Velocity;
         // data[2] = chassis_move.Target_Leg_l;
-        data[3] = right_vmc_leg.theta;
-        data[4] = left_vmc_leg.theta;
+        // data[3] = right_vmc_leg.theta;
+        // data[4] = left_vmc_leg.theta;
         //data[5] = chassis_move.Motor_Joint[3].Control_Torque;
 
         // data[0] = chassis_move.Motor_Joint[0].Control_Torque;
