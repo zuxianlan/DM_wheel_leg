@@ -53,10 +53,6 @@ static void chassisL_feedback_update(chassis_move_t *chassis, vmc_leg_t *vmc)
   vmc->phi4    = chassis->Motor_Joint[3].Rx_Data.Now_Angle + PI/2.0f;
   vmc->d_phi1  = chassis->Motor_Joint[2].Rx_Data.Now_Omega;
   vmc->d_phi4  = chassis->Motor_Joint[3].Rx_Data.Now_Omega;
-  // vmc->phi1    = -(chassis->Motor_Joint[2].Rx_Data.Now_Angle + PI*8.0f + PI/2.0f);
-  // vmc->phi4    = -(chassis->Motor_Joint[3].Rx_Data.Now_Angle + PI/2.0f);
-  // vmc->d_phi1  = chassis->Motor_Joint[2].Rx_Data.Now_Omega;
-  // vmc->d_phi4  = chassis->Motor_Joint[3].Rx_Data.Now_Omega;
 
 }
 
