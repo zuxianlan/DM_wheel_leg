@@ -95,7 +95,7 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[0][1]*(vmc->d_theta)
               +LQR_K_L[0][2]*(chassis->Ref_X - chassis->Target_X)
               +LQR_K_L[0][3]*(chassis->Velocity - chassis->Target_Velocity)
-              +LQR_K_L[0][4]*(chassis->pitch)*0.3f
+              +LQR_K_L[0][4]*(chassis->pitch)*0.2f
               +LQR_K_L[0][5]*(chassis->d_pitch));
 
   //髋关节两个电机力矩
@@ -103,14 +103,13 @@ static void chassisL_control_loop(chassis_move_t *chassis, vmc_leg_t *vmc)
               +LQR_K_L[1][1]*(vmc->d_theta)
               +LQR_K_L[1][2]*(chassis->Ref_X - chassis->Target_X)
               +LQR_K_L[1][3]*(chassis->Velocity - chassis->Target_Velocity)
-              +LQR_K_L[1][4]*(chassis->pitch)*0.3f
+              +LQR_K_L[1][4]*(chassis->pitch)*0.2f
               +LQR_K_L[1][5]*(chassis->d_pitch));
 
   // 输出滤波
   Filter_Fourier_Set_Now(&chassis->Filter_Fourier_TL, chassis->T_L);
   Filter_Fourier_TIM_Calculate_PeriodElapsedCallback(&chassis->Filter_Fourier_TL);
   chassis->T_L = chassis->Filter_Fourier_TL.Out - chassis->PID_yaw.Out;
-
   if (left_vmc_leg.theta<PI/2 && left_vmc_leg.theta> -PI/2)
   {
     vmc->Tp = chassis->Tp_L + chassis->PID_tp.Out;
